@@ -1,94 +1,85 @@
 # Bagley
 
-Production-ready Discord bot for managing CTF practice labs with Docker containers.
+A Discord bot for running CTF practice labs and challenges. Built for the cybersecurity club at College of the Desert.
 
-## What it does
+Spin up vulnerable lab environments on demand, solve challenges, and track scores without leaving Discord.
 
-- Spins up isolated vulnerable lab environments (DVWA, WebGoat, Metasploitable, Juice Shop)
-- Understands natural language via OpenRouter AI ("I need a DVWA instance" → starts one)
-- Challenge system with flag submission and point tracking
-- Leaderboard and per-user statistics
-- Auto-cleanup of idle containers after 4 hours
-- Rate limiting, input sanitization, and role-based access control
-- Systemd service for reliable deployment
+---
+
+## Features
+
+**Lab Management**
+- Start isolated Docker containers (DVWA, WebGoat, Juice Shop, Metasploitable)
+- Up to 3 concurrent labs per user, auto-cleaned after 4 hours
+- Natural language support via OpenRouter AI ("I need a DVWA lab" just works)
+
+**Challenge System**
+- 60+ challenges across cryptography, OSINT, forensics, web, password cracking, and more
+- Flag submission with point tracking
+- Per-user stats and a live leaderboard
+
+**Security**
+- Role-based access (requires `@verified-member`)
+- Input sanitization blocks injection attempts
+- Rate limiting (10 commands/min)
+- Containers run on an isolated Docker network with dropped capabilities
+
+---
 
 ## Available Labs
 
-| Lab | Focus Area | Difficulty | Port |
-|-----|-----------|------------|------|
-| **DVWA** | SQL injection, XSS, command injection | Beginner | 80 |
-| **WebGoat** | OWASP Top 10 practice | Beginner | 8080 |
-| **Juice Shop** | Modern web app vulnerabilities | Beginner | 3000 |
-| **Metasploitable** | Full pentesting environment | Intermediate | 22 |
+| Lab | Focus | Difficulty | Port |
+|-----|-------|------------|------|
+| dvwa | SQL injection, XSS, command injection | Beginner | 80 |
+| webgoat | OWASP Top 10 | Beginner | 8080 |
+| juice-shop | Modern web vulnerabilities | Beginner | 3000 |
+| metasploitable | Full pentesting environment | Intermediate | 22 |
 
-## Project Structure
+---
 
-```
-bagley/
-├── config/
-│   ├── __init__.py
-│   ├── security.py          # Security configurations
-│   └── settings.py          # General settings
-├── skills/
-│   ├── __init__.py
-│   ├── lab_orchestrator.py  # Docker management
-│   ├── challenge_manager.py # Challenge system
-│   ├── stats_manager.py     # User statistics
-│   └── ai_integration.py    # OpenRouter API
-├── discord_bot/
-│   ├── __init__.py
-│   ├── bot.py               # Main bot file
-│   ├── commands.py          # Command helpers
-│   └── utils.py             # Rate limiter & utilities
-├── challenges/
-│   ├── cryptography/
-│   ├── osint/
-│   ├── password-cracking/
-│   ├── forensics/
-│   └── web/
-├── data/
-│   └── user_stats.json
-├── logs/
-├── tests/
-│   ├── test_orchestrator.py
-│   └── test_challenges.py
-├── tools/
-│   └── cli.py               # CLI interface (testing)
-├── .env.example
-├── requirements.txt
-├── bagley-bot.service
-└── README.md
-```
+## Challenge Categories
+
+- Cryptography
+- OSINT
+- Password Cracking
+- Forensics
+- Web Exploitation
+- Enumeration
+- Scanning
+- Network Traffic Analysis
+- Log Analysis
+
+---
 
 ## Setup
 
-### Requirements
+**Requirements**
 - Python 3.12+
 - Docker
-- Discord Bot Token
+- A Discord bot token
 
-### Install
+**Install**
 
 ```bash
-git clone https://github.com/your-username/bagley.git
-cd bagley
+git clone https://github.com/h4ch1net/bagley-cod.git
+cd bagley-cod
 pip3 install -r requirements.txt
 ```
 
-### Configure
+**Configure**
 
 ```bash
 cp .env.example .env
-# Edit .env with your tokens
+# Fill in your DISCORD_BOT_TOKEN and optionally OPENROUTER_API_KEY
 ```
 
-### Docker Network Setup
+**Docker network**
 
 ```bash
 docker network create --subnet=172.20.0.0/16 ctf-isolated
 ```
 
-### Pull Lab Images
+**Pull lab images**
 
 ```bash
 docker pull vulnerables/web-dvwa
@@ -97,84 +88,98 @@ docker pull bkimminich/juice-shop
 docker pull tleemcjr/metasploitable2
 ```
 
-## Usage
-
-### Discord Commands
-
-```
-!start <lab>         - Start a CTF lab
-!stop <lab>          - Stop a running lab
-!delete <lab>        - Delete a lab
-!status              - Check your active labs
-!list                - List available labs
-!categories          - List challenge categories
-!challenges <cat>    - List challenges in category
-!solve <id> <flag>   - Submit a flag
-!leaderboard         - Top players
-!stats [user]        - User statistics
-!help                - Show all commands
-```
-
-### Examples
-
-```
-!start dvwa
-→ ✅ dvwa-h4ch1-1234 started successfully!
-  📍 IP: 172.20.0.2
-  🔗 Access: http://172.20.0.2:80
-
-!status
-→ 📋 Your Active Labs:
-  🟢 dvwa | 172.20.0.2:80 | Uptime: 0h 15m
-
-!solve crypto-001 flag{the_quick_brown_fox_jumps_over_the_lazy_dog}
-→ ✅ Correct! Flag accepted!
-  🎉 +100 points
-```
-
-### CLI (for testing)
+**Run**
 
 ```bash
-PYTHONPATH=. python3 tools/cli.py
+python3 -m discord_bot.bot
 ```
 
-## Security
+---
 
-- **Container Hardening:** no-new-privileges, dropped capabilities, read-only rootfs, memory/CPU/PID limits
-- **Input Sanitization:** blocks command injection, URL schemes, eval/exec patterns
-- **Rate Limiting:** 10/min soft → 15/min warn → 20/min hard block
-- **Role-Based Access:** requires `@verified-member` role for lab commands
-- **Isolated Network:** containers run on dedicated Docker network
-
-## Deployment
+## Deployment (systemd)
 
 ```bash
-# 1. Install service
 sudo cp bagley-bot.service /etc/systemd/system/
 sudo systemctl daemon-reload
+sudo systemctl enable --now bagley-bot
 
-# 2. Enable and start
-sudo systemctl enable bagley-bot
-sudo systemctl start bagley-bot
-
-# 3. Check status
-sudo systemctl status bagley-bot
-
-# 4. View logs
+# Logs
 journalctl -u bagley-bot -f
 ```
 
-## Testing
+---
 
-```bash
-PYTHONPATH=. python3 tests/test_orchestrator.py
-PYTHONPATH=. python3 tests/test_challenges.py
+## Commands
+
 ```
+!start <lab>           Start a lab
+!stop <lab>            Stop a running lab
+!delete <lab>          Remove a lab
+!status                Your active labs
+!list                  All available labs
+
+!categories            Challenge categories
+!challenges <cat>      Challenges in a category
+!solve <id> <flag>     Submit a flag
+
+!leaderboard           Top players
+!stats [user]          Score and solve history
+!help                  This list
+```
+
+**Example session**
+
+```
+!start dvwa
+  ✅ dvwa-alice-1234 started
+  📍 172.20.0.2:80
+
+!challenges cryptography
+  crypto-001  Caesar's Secret     100 pts  easy
+  crypto-002  Base64 Bonanza      100 pts  easy
+  ...
+
+!solve crypto-001 flag{the_quick_brown_fox_jumps_over_the_lazy_dog}
+  ✅ Correct! +100 points
+
+!leaderboard
+  👑 alice  850 pts  (12 solves)
+  🥈 bob    650 pts  (9 solves)
+```
+
+---
+
+## Project Structure
+
+```
+bagley-cod/
+├── config/
+│   ├── settings.py          # App config, lab definitions
+│   └── security.py          # Input validation, role checks
+├── discord_bot/
+│   ├── bot.py               # Bot entry point, command handlers
+│   ├── commands.py          # Command helpers
+│   └── utils.py             # Rate limiter
+├── skills/
+│   ├── lab_orchestrator.py  # Docker lifecycle management
+│   ├── challenge_manager.py # Challenge loading and flag checking
+│   ├── stats_manager.py     # Points and leaderboard
+│   └── ai_integration.py    # OpenRouter natural language parsing
+├── challenges/              # Challenge JSON files
+├── openclaw-skill/          # OpenClaw AI assistant skill
+├── .env.example
+├── bagley-bot.service
+└── requirements.txt
+```
+
+---
+
+## OpenClaw Skill
+
+Bagley also ships as an [OpenClaw](https://openclaw.dev) skill so it can be used through an AI assistant instead of Discord commands. See `openclaw-skill/SKILL.md` for details.
+
+---
 
 ## License
 
 MIT
-
----
-
-Built for a cybersecurity club.
